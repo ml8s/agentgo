@@ -147,16 +147,9 @@ cd agentgo
 
 ![agentgo chat screenshot](examples/chat/assets/chat.png)
 
-This is the smallest browser-to-agent path, with optional press-and-hold voice
-capture in the same message box. Use it to see:
-
-- one `AgentDeployment` served over AG-UI;
-- streamed assistant text through SSE;
-- tap-to-type input with Enter-to-send;
-- press-and-hold browser speech recognition to create an editable transcript;
-- release-to-send and slide-up-to-cancel interaction;
-- optional browser speech synthesis controlled by **Speak**;
-- an in-memory conversation with no localStorage or session management.
+This is the smallest browser-to-agent path. It shows streamed AG-UI replies,
+run status, tap-to-type input, and optional press-and-hold voice capture and
+spoken replies.
 
 ```bash
 cd examples/chat
@@ -167,6 +160,22 @@ make run
 ```
 
 Open <http://localhost:8080/>.
+
+### `agentgo-assistant` — embedded page-aware assistant
+
+![agentgo assistant animated demo](examples/agentgo-assistant/assets/assistant-demo.gif)
+
+This embedded assistant explains visible page content selected by the caller.
+It keeps the product UI caller-owned and streams the explanation through AG-UI.
+
+```bash
+cd examples/agentgo-assistant
+make setup
+# Edit .env: set AGENTGO_LLM_API_KEY.
+make run
+```
+
+Open <http://localhost:8081/>.
 
 ### `tax-refund-copilot` — embedded client-tool form filling
 
