@@ -168,6 +168,24 @@ make run
 
 Open <http://localhost:8080/>.
 
+### `tax-refund-copilot` — embedded client-tool form filling
+
+![agentgo tax refund animated demo](examples/tax-refund-copilot/assets/tax-refund-demo.gif)
+
+This embedded copilot maps claim facts into a versioned
+`tax_refund_form_patch` AG-UI client tool. The browser reducer validates each
+patch and updates a draft claim without a tax backend or filing submission.
+
+```bash
+cd examples/tax-refund-copilot
+make setup
+# Edit .env: set AGENTGO_LLM_API_KEY.
+make test
+make run
+```
+
+Open <http://localhost:8082/>.
+
 ### Local runtime development
 
 For local runtime development with MCP fixtures, run:

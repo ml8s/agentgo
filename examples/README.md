@@ -80,6 +80,8 @@ incremental structured patches, a realistic tax refund claim form, confidence/so
 metadata, and protected user-edited fields.
 **Port:** `8082`.
 
+![agentgo tax refund animated demo](./tax-refund-copilot/assets/tax-refund-demo.gif)
+
 ```bash
 cd examples/tax-refund-copilot
 make setup

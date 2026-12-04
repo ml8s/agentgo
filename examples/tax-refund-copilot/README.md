@@ -9,6 +9,8 @@ This is **not** a complete tax product, a tax calculator, tax advice, a tax
 authority integration, or a filing system. There is no tax backend. The claim
 exists in browser state and can be exported as JSON.
 
+![agentgo tax refund animated demo](./assets/tax-refund-demo.gif)
+
 ---
 
 ## Product shape
