@@ -13,81 +13,81 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type healthProbe struct {
+type readinessProbe struct {
 	sawDiscover      bool
 	sawPing          bool
 	requestedVersion string
 }
 
-func TestCheckHealthUsesCurrentMCPDiscovery(t *testing.T) {
-	probe, checker := newHealthChecker(t, &mcpsdk.ServerOptions{}, "test_tool")
-	health := checkMCPHealth(t, checker)
-	if !health.OK {
-		t.Fatalf("CheckHealth() = %+v, want ready", health)
+func TestCheckReadinessUsesCurrentMCPDiscovery(t *testing.T) {
+	probe, checker := newReadinessChecker(t, &mcpsdk.ServerOptions{}, "test_tool")
+	readiness := checkReadiness(t, checker)
+	if !readiness.OK {
+		t.Fatalf("CheckReadiness() = %+v, want ready", readiness)
 	}
-	if health.Name != "mcp/test" {
-		t.Fatalf("dependency name = %q", health.Name)
+	if readiness.Name != "mcp/test" {
+		t.Fatalf("dependency name = %q", readiness.Name)
 	}
 	if !probe.sawDiscover {
 		t.Fatal("server did not receive server/discover")
 	}
 	if probe.sawPing {
-		t.Error("health probe sent retired ping RPC")
+		t.Error("readiness probe sent retired ping RPC")
 	}
 	if probe.requestedVersion != ProtocolVersion() {
 		t.Fatalf("requested MCP version = %q, want %q", probe.requestedVersion, ProtocolVersion())
 	}
 }
 
-func TestCheckHealthAcceptsNegotiatedSupportedProtocol(t *testing.T) {
+func TestCheckReadinessAcceptsNegotiatedSupportedProtocol(t *testing.T) {
 	options := &mcpsdk.ServerOptions{
 		SupportedProtocolVersions: []string{"2025-11-25"},
 		Capabilities: &mcpsdk.ServerCapabilities{
 			Tools: &mcpsdk.ToolCapabilities{},
 		},
 	}
-	_, checker := newHealthChecker(t, options, "test_tool")
-	if health := checkMCPHealth(t, checker); !health.OK {
-		t.Fatalf("CheckHealth() rejected a supported negotiated protocol: %+v", health)
+	_, checker := newReadinessChecker(t, options, "test_tool")
+	if readiness := checkReadiness(t, checker); !readiness.OK {
+		t.Fatalf("CheckReadiness() rejected a supported negotiated protocol: %+v", readiness)
 	}
 }
 
-func TestCheckHealthRejectsMissingToolCapability(t *testing.T) {
+func TestCheckReadinessRejectsMissingToolCapability(t *testing.T) {
 	options := &mcpsdk.ServerOptions{Capabilities: &mcpsdk.ServerCapabilities{}}
-	_, checker := newHealthChecker(t, options, "")
-	if health := checkMCPHealth(t, checker); health.OK {
-		t.Fatal("CheckHealth() accepted a server without tool capability")
+	_, checker := newReadinessChecker(t, options, "")
+	if readiness := checkReadiness(t, checker); readiness.OK {
+		t.Fatal("CheckReadiness() accepted a server without tool capability")
 	}
 }
 
-func TestCheckHealthRejectsMissingAllowedTool(t *testing.T) {
-	_, checker := newHealthChecker(t, &mcpsdk.ServerOptions{}, "available_tool")
+func TestCheckReadinessRejectsMissingAllowedTool(t *testing.T) {
+	_, checker := newReadinessChecker(t, &mcpsdk.ServerOptions{}, "available_tool")
 	checker.requiredTools = []deployment.ToolReference{{Server: "test", Name: "missing_tool"}}
-	if health := checkMCPHealth(t, checker); health.OK {
-		t.Fatal("CheckHealth() accepted a server missing an allowlisted tool")
+	if readiness := checkReadiness(t, checker); readiness.OK {
+		t.Fatal("CheckReadiness() accepted a server missing an allowlisted tool")
 	}
 }
 
-func TestCheckHealthValidatesEveryAgentAllowlist(t *testing.T) {
-	_, checker := newHealthChecker(t, &mcpsdk.ServerOptions{}, "available_tool")
+func TestCheckReadinessValidatesEveryAgentAllowlist(t *testing.T) {
+	_, checker := newReadinessChecker(t, &mcpsdk.ServerOptions{}, "available_tool")
 	checker.requiredTools = []deployment.ToolReference{{Server: "test", Name: "missing_tool"}}
-	health := checkMCPHealth(t, checker)
-	if health.OK {
-		t.Fatal("CheckHealth() accepted a missing required tool")
+	readiness := checkReadiness(t, checker)
+	if readiness.OK {
+		t.Fatal("CheckReadiness() accepted a missing required tool")
 	}
-	if !strings.Contains(health.Detail, `missing required tool "missing_tool"`) {
-		t.Fatalf("health detail = %q, want missing tool", health.Detail)
+	if !strings.Contains(readiness.Detail, `missing required tool "missing_tool"`) {
+		t.Fatalf("readiness detail = %q, want missing tool", readiness.Detail)
 	}
 }
 
-func newHealthChecker(
+func newReadinessChecker(
 	t *testing.T,
 	options *mcpsdk.ServerOptions,
 	toolName string,
-) (*healthProbe, *HealthChecker) {
+) (*readinessProbe, *ReadinessChecker) {
 	t.Helper()
 	t.Setenv("TEST_MCP_ENDPOINT", "http://test.invalid/mcp")
-	probe := &healthProbe{}
+	probe := &readinessProbe{}
 	clientTransport, serverTransport := mcpsdk.NewInMemoryTransports()
 	server := mcpsdk.NewServer(
 		&mcpsdk.Implementation{Name: "test-mcp", Version: "test"},
@@ -139,10 +139,10 @@ func newHealthChecker(
 	if toolName != "" {
 		required = []deployment.ToolReference{{Server: "test", Name: toolName}}
 	}
-	return probe, NewHealthChecker(config, definition, required)
+	return probe, NewReadinessChecker(config, definition, required)
 }
 
-func checkMCPHealth(t *testing.T, checker *HealthChecker) platform.DependencyHealth {
+func checkReadiness(t *testing.T, checker *ReadinessChecker) platform.DependencyReadiness {
 	t.Helper()
-	return checker.CheckHealth(context.Background())
+	return checker.CheckReadiness(context.Background())
 }

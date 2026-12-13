@@ -12,10 +12,10 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// TestMCPHealthChecksExposeEachLogicalServer verifies the runtime adapter turns
+// TestMCPReadinessChecksExposeEachLogicalServer verifies the runtime adapter turns
 // every declared logical dependency into one health checker; detailed MCP
 // protocol behavior is covered by internal/mcp.
-func TestMCPHealthChecksExposeEachLogicalServer(t *testing.T) {
+func TestMCPReadinessChecksExposeEachLogicalServer(t *testing.T) {
 	t.Setenv("TEST_MCP_ENDPOINT", "http://test.invalid/mcp")
 	clientTransport, serverTransport := mcpsdk.NewInMemoryTransports()
 	server := mcpsdk.NewServer(
@@ -52,15 +52,15 @@ func TestMCPHealthChecksExposeEachLogicalServer(t *testing.T) {
 		},
 	}
 
-	checkers := runtime.MCPHealthChecks()
+	checkers := runtime.MCPReadinessChecks()
 	if len(checkers) != 1 {
 		t.Fatalf("MCP health checkers = %d, want 1", len(checkers))
 	}
-	health := checkers[0].CheckHealth(context.Background())
-	if !health.OK {
-		t.Fatalf("CheckHealth() = %+v, want ready", health)
+	readiness := checkers[0].CheckReadiness(context.Background())
+	if !readiness.OK {
+		t.Fatalf("CheckReadiness() = %+v, want ready", readiness)
 	}
-	if health.Name != "mcp/test" {
-		t.Fatalf("dependency name = %q", health.Name)
+	if readiness.Name != "mcp/test" {
+		t.Fatalf("dependency name = %q", readiness.Name)
 	}
 }

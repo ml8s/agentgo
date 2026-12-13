@@ -90,15 +90,15 @@ func TestFixtureConfigFailsClosed(t *testing.T) {
 	}
 }
 
-func TestFixtureHealthEndpoint(t *testing.T) {
+func TestFixtureLiveEndpoint(t *testing.T) {
 	server := httptest.NewServer(newHandler(fixtureConfig{serverName: "tools-a", prefix: "tool_a", count: 1}))
 	t.Cleanup(server.Close)
-	response, err := http.Get(server.URL + "/healthz")
+	response, err := http.Get(server.URL + "/livez")
 	if err != nil {
-		t.Fatalf("GET /healthz: %v", err)
+		t.Fatalf("GET /livez: %v", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		t.Fatalf("GET /healthz status = %d, want %d", response.StatusCode, http.StatusOK)
+		t.Fatalf("GET /livez status = %d, want %d", response.StatusCode, http.StatusOK)
 	}
 }

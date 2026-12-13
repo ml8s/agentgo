@@ -6,13 +6,13 @@ import (
 	"github.com/ml8s/agentgo/internal/platform"
 )
 
-// MCPHealthChecks returns one readiness checker per declared logical MCP
+// MCPReadinessChecks returns one readiness checker per declared logical MCP
 // server. Composite readiness cannot hide an individual dependency failure.
-func (r *Runtime) MCPHealthChecks() []platform.HealthChecker {
+func (r *Runtime) MCPReadinessChecks() []platform.ReadinessChecker {
 	definitions := r.deploymentMCPServers()
-	checkers := make([]platform.HealthChecker, 0, len(definitions))
+	checkers := make([]platform.ReadinessChecker, 0, len(definitions))
 	for _, definition := range definitions {
-		checkers = append(checkers, mcppkg.NewHealthChecker(
+		checkers = append(checkers, mcppkg.NewReadinessChecker(
 			newMCPClientConfig(r.config),
 			definition,
 			deploymentToolReferences(r.definition, definition.Name),

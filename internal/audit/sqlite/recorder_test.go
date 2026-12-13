@@ -412,18 +412,18 @@ func TestAuditRecorderBatchInsertMatchesDirectPath(t *testing.T) {
 	}
 }
 
-func TestAuditStoreCheckHealth(t *testing.T) {
+func TestAuditStoreCheckReadiness(t *testing.T) {
 	store, recorder := newRecorderStore(t)
 	ctx := context.Background()
 	if err := recorder.Record(ctx, ptrEvent(recorderEvent("run_health", false))); err != nil {
 		t.Fatalf("Record() error = %v", err)
 	}
-	health := store.CheckHealth(ctx)
-	if !health.OK {
-		t.Fatalf("CheckHealth() = %+v, want OK", health)
+	readiness := store.CheckReadiness(ctx)
+	if !readiness.OK {
+		t.Fatalf("CheckReadiness() = %+v, want OK", readiness)
 	}
-	if health.Name != "sqlite" {
-		t.Fatalf("CheckHealth().Name = %q, want sqlite", health.Name)
+	if readiness.Name != "sqlite" {
+		t.Fatalf("CheckReadiness().Name = %q, want sqlite", readiness.Name)
 	}
 
 	if err := recorder.Close(); err != nil {
@@ -432,9 +432,9 @@ func TestAuditStoreCheckHealth(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatalf("store.Close() error = %v", err)
 	}
-	health = store.CheckHealth(ctx)
-	if health.OK {
-		t.Fatal("CheckHealth() after close = OK, want failure")
+	readiness = store.CheckReadiness(ctx)
+	if readiness.OK {
+		t.Fatal("CheckReadiness() after close = OK, want failure")
 	}
 }
 

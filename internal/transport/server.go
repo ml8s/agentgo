@@ -19,19 +19,19 @@ import (
 // Services bundles the protocol and operational handlers the transport
 // composes.
 type Services struct {
-	AgentCard      http.Handler
-	A2A            http.Handler
-	AGUI           http.Handler
-	HealthChecks   []platform.HealthChecker
-	Metrics        observability.ProtocolMetrics
-	Dependencies   observability.DependencyMetrics
-	MetricsTarget  http.Handler
-	ProtocolToken  string
-	PprofEnabled   bool
-	IdentitySource identity.RequestSource
-	A2APrincipal   string
-	A2ATenant      string
-	Logger         *slog.Logger
+	AgentCard       http.Handler
+	A2A             http.Handler
+	AGUI            http.Handler
+	ReadinessChecks []platform.ReadinessChecker
+	Metrics         observability.ProtocolMetrics
+	Dependencies    observability.DependencyMetrics
+	MetricsTarget   http.Handler
+	ProtocolToken   string
+	PprofEnabled    bool
+	IdentitySource  identity.RequestSource
+	A2APrincipal    string
+	A2ATenant       string
+	Logger          *slog.Logger
 
 	// ReadinessCacheTTL bounds how long one dependency check round is reused.
 	// Zero selects the default; negative values disable caching.
@@ -77,7 +77,7 @@ func New(services Services) (*Server, error) {
 	api.Handle("POST /a2a", server.authorized(server.bodyLimit(server.services.A2A), false))
 	api.Handle("POST /ag-ui", server.authorized(server.bodyLimit(server.services.AGUI), true))
 
-	// Dedicated ops listener: protocol-level mTLS never gates healthchecks
+	// Dedicated ops listener: protocol-level mTLS never gates ops probes
 	// or metric scrapers.
 	ops := http.NewServeMux()
 	ops.HandleFunc("GET /livez", server.live)
@@ -101,7 +101,7 @@ func New(services Services) (*Server, error) {
 
 // OpsHandler returns the operational surface (/livez, /readyz, /metrics).
 // It is served on a dedicated listener so protocol-level mutual TLS never
-// gates healthchecks or metric scrapers.
+// gates ops probes or metric scrapers.
 func (s *Server) OpsHandler() http.Handler {
 	return s.opsRoutes
 }

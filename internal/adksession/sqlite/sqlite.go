@@ -99,21 +99,21 @@ func (s *SessionService) SessionService() session.Service {
 	return s.service
 }
 
-// CheckHealth reports whether ADK session storage is reachable.
-func (s *SessionService) CheckHealth(ctx context.Context) platform.DependencyHealth {
-	health := platform.DependencyHealth{Name: "adk_session_state", OK: true}
+// CheckReadiness reports whether ADK session storage is reachable.
+func (s *SessionService) CheckReadiness(ctx context.Context) platform.DependencyReadiness {
+	result := platform.DependencyReadiness{Name: "adk_session_state", OK: true}
 	if s == nil || s.db == nil {
-		health.OK = false
-		health.Detail = "closed"
-		return health
+		result.OK = false
+		result.Detail = "closed"
+		return result
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	if err := s.db.PingContext(ctx); err != nil {
-		health.OK = false
-		health.Detail = err.Error()
+		result.OK = false
+		result.Detail = err.Error()
 	}
-	return health
+	return result
 }
 
 // Close releases the underlying database.

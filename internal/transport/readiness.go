@@ -15,7 +15,7 @@ const (
 )
 
 type readinessSnapshot struct {
-	health    []platform.DependencyHealth
+	readiness []platform.DependencyReadiness
 	unhealthy []string
 }
 
@@ -87,7 +87,7 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "draining"})
 		return
 	}
-	// A disconnected readiness client is not a dependency failure. Health
+	// A disconnected readiness client is not a dependency failure. Readiness
 	// checks own their deadlines and must run with request values but without
 	// the request's cancellation signal.
 	checkContext, cancelChecks := context.WithTimeout(
@@ -96,9 +96,9 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	)
 	defer cancelChecks()
 	snapshot := s.readinessCache.get(checkContext, s.collectReadiness)
-	for _, health := range snapshot.health {
+	for _, readiness := range snapshot.readiness {
 		if s.services.Dependencies != nil {
-			s.services.Dependencies.SetDependencyReady(health.Name, health.OK)
+			s.services.Dependencies.SetDependencyReady(readiness.Name, readiness.OK)
 		}
 	}
 	if len(snapshot.unhealthy) != 0 {
@@ -117,24 +117,24 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 // collectReadiness runs one dependency check round. Failure detail stays in
 // logs; the HTTP surface exposes dependency names only.
 func (s *Server) collectReadiness(ctx context.Context) readinessSnapshot {
-	healthResults := make([]platform.DependencyHealth, len(s.services.HealthChecks))
+	readinessResults := make([]platform.DependencyReadiness, len(s.services.ReadinessChecks))
 	var wait sync.WaitGroup
-	for index, checker := range s.services.HealthChecks {
+	for index, checker := range s.services.ReadinessChecks {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			healthResults[index] = checker.CheckHealth(ctx)
+			readinessResults[index] = checker.CheckReadiness(ctx)
 		}()
 	}
 	wait.Wait()
 
 	unhealthy := make([]string, 0)
-	for _, health := range healthResults {
-		if !health.OK {
+	for _, readiness := range readinessResults {
+		if !readiness.OK {
 			s.services.Logger.Warn("readiness dependency unhealthy",
-				"dependency", health.Name, "detail", health.Detail)
-			unhealthy = append(unhealthy, health.Name)
+				"dependency", readiness.Name, "detail", readiness.Detail)
+			unhealthy = append(unhealthy, readiness.Name)
 		}
 	}
-	return readinessSnapshot{health: healthResults, unhealthy: unhealthy}
+	return readinessSnapshot{readiness: readinessResults, unhealthy: unhealthy}
 }

@@ -22,29 +22,29 @@ import (
 
 type healthy struct{}
 
-func (healthy) CheckHealth(context.Context) platform.DependencyHealth {
-	return platform.DependencyHealth{Name: "test", OK: true}
+func (healthy) CheckReadiness(context.Context) platform.DependencyReadiness {
+	return platform.DependencyReadiness{Name: "test", OK: true}
 }
 
 type countingChecker struct {
 	count atomic.Int32
 }
 
-func (c *countingChecker) CheckHealth(context.Context) platform.DependencyHealth {
+func (c *countingChecker) CheckReadiness(context.Context) platform.DependencyReadiness {
 	c.count.Add(1)
-	return platform.DependencyHealth{Name: "counted", OK: true}
+	return platform.DependencyReadiness{Name: "counted", OK: true}
 }
 
 func newServer(t *testing.T, token string) *transport.Server {
 	t.Helper()
 	handler, err := transport.New(transport.Services{
-		AgentCard:      http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
-		A2A:            http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		AGUI:           http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		HealthChecks:   []platform.HealthChecker{healthy{}},
-		MetricsTarget:  http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
-		IdentitySource: identity.NewHeaderSource(identity.HeaderSourceConfig{}),
-		ProtocolToken:  token,
+		AgentCard:       http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
+		A2A:             http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		AGUI:            http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		ReadinessChecks: []platform.ReadinessChecker{healthy{}},
+		MetricsTarget:   http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
+		IdentitySource:  identity.NewHeaderSource(identity.HeaderSourceConfig{}),
+		ProtocolToken:   token,
 	})
 	if err != nil {
 		t.Fatalf("transport.New() error = %v", err)
@@ -241,11 +241,11 @@ func TestTransportRequiresExplicitIdentitySource(t *testing.T) {
 func TestDrainMakesReadinessUnavailableWithoutCancellingRequests(t *testing.T) {
 	checker := &countingChecker{}
 	server, err := transport.New(transport.Services{
-		AgentCard:      http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
-		A2A:            http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		AGUI:           http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		HealthChecks:   []platform.HealthChecker{checker},
-		IdentitySource: identity.NewHeaderSource(identity.HeaderSourceConfig{}),
+		AgentCard:       http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
+		A2A:             http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		AGUI:            http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		ReadinessChecks: []platform.ReadinessChecker{checker},
+		IdentitySource:  identity.NewHeaderSource(identity.HeaderSourceConfig{}),
 	})
 	if err != nil {
 		t.Fatalf("transport.New() error = %v", err)
@@ -351,10 +351,10 @@ func TestAGUIRejectsOversizedIdentityHeader(t *testing.T) {
 func TestReadyzDoesNotLeakDependencyDetail(t *testing.T) {
 	unhealthy := &unhealthyChecker{name: "mcp_a", detail: "dial tcp 10.0.0.1:18081: connection refused"}
 	handler := mustNewServer(t, transport.Services{
-		AgentCard:    http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
-		A2A:          http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		AGUI:         http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		HealthChecks: []platform.HealthChecker{unhealthy},
+		AgentCard:       http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
+		A2A:             http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		AGUI:            http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		ReadinessChecks: []platform.ReadinessChecker{unhealthy},
 	})
 	response := httptest.NewRecorder()
 	handler.OpsHandler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/readyz", nil))
@@ -375,7 +375,7 @@ func TestReadyzChecksEveryDependency(t *testing.T) {
 		AgentCard: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
 		A2A:       http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
 		AGUI:      http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		HealthChecks: []platform.HealthChecker{
+		ReadinessChecks: []platform.ReadinessChecker{
 			&unhealthyChecker{name: "first", detail: "first failure"},
 			healthy{},
 			&unhealthyChecker{name: "second", detail: "second failure"},
@@ -397,10 +397,10 @@ func TestReadyzChecksEveryDependency(t *testing.T) {
 
 func TestReadyzDoesNotInheritClientCancellation(t *testing.T) {
 	handler := mustNewServer(t, transport.Services{
-		AgentCard:    http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
-		A2A:          http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		AGUI:         http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		HealthChecks: []platform.HealthChecker{contextAwareChecker{}},
+		AgentCard:       http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
+		A2A:             http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		AGUI:            http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		ReadinessChecks: []platform.ReadinessChecker{contextAwareChecker{}},
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -414,10 +414,10 @@ func TestReadyzDoesNotInheritClientCancellation(t *testing.T) {
 
 func TestReadinessHasIndependentBudget(t *testing.T) {
 	handler := mustNewServer(t, transport.Services{
-		AgentCard:    http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
-		A2A:          http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		AGUI:         http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		HealthChecks: []platform.HealthChecker{deadlineChecker{}},
+		AgentCard:       http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
+		A2A:             http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		AGUI:            http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		ReadinessChecks: []platform.ReadinessChecker{deadlineChecker{}},
 	})
 	response := httptest.NewRecorder()
 	started := time.Now()
@@ -427,17 +427,17 @@ func TestReadinessHasIndependentBudget(t *testing.T) {
 		t.Fatalf("readiness status = %d, want %d", response.Code, http.StatusServiceUnavailable)
 	}
 	if elapsed := time.Since(started); elapsed >= 2*time.Second {
-		t.Fatalf("readiness elapsed = %v, want less than the 2s healthcheck client timeout", elapsed)
+		t.Fatalf("readiness elapsed = %v, want less than the 2s ops probe client timeout", elapsed)
 	}
 }
 
 func TestReadinessReusesFreshDependencyResults(t *testing.T) {
 	checker := &countingChecker{}
 	handler := mustNewServer(t, transport.Services{
-		AgentCard:    http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
-		A2A:          http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		AGUI:         http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		HealthChecks: []platform.HealthChecker{checker},
+		AgentCard:       http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
+		A2A:             http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		AGUI:            http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		ReadinessChecks: []platform.ReadinessChecker{checker},
 	})
 	for attempt := 0; attempt < 3; attempt++ {
 		response := httptest.NewRecorder()
@@ -457,7 +457,7 @@ func TestReadinessCacheCanBeDisabled(t *testing.T) {
 		AgentCard:         http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
 		A2A:               http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
 		AGUI:              http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		HealthChecks:      []platform.HealthChecker{checker},
+		ReadinessChecks:   []platform.ReadinessChecker{checker},
 		ReadinessCacheTTL: -1,
 	})
 	for attempt := 0; attempt < 2; attempt++ {
@@ -562,19 +562,19 @@ type unhealthyChecker struct {
 
 type contextAwareChecker struct{}
 
-func (contextAwareChecker) CheckHealth(ctx context.Context) platform.DependencyHealth {
-	return platform.DependencyHealth{Name: "context", OK: ctx.Err() == nil}
+func (contextAwareChecker) CheckReadiness(ctx context.Context) platform.DependencyReadiness {
+	return platform.DependencyReadiness{Name: "context", OK: ctx.Err() == nil}
 }
 
 type deadlineChecker struct{}
 
-func (deadlineChecker) CheckHealth(ctx context.Context) platform.DependencyHealth {
+func (deadlineChecker) CheckReadiness(ctx context.Context) platform.DependencyReadiness {
 	<-ctx.Done()
-	return platform.DependencyHealth{Name: "deadline", OK: false, Detail: "timeout"}
+	return platform.DependencyReadiness{Name: "deadline", OK: false, Detail: "timeout"}
 }
 
-func (c *unhealthyChecker) CheckHealth(context.Context) platform.DependencyHealth {
-	return platform.DependencyHealth{Name: c.name, OK: false, Detail: c.detail}
+func (c *unhealthyChecker) CheckReadiness(context.Context) platform.DependencyReadiness {
+	return platform.DependencyReadiness{Name: c.name, OK: false, Detail: c.detail}
 }
 
 func TestIdentityHeaderOnlyAcceptedOnAGUI(t *testing.T) {

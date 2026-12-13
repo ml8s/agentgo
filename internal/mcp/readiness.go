@@ -15,43 +15,43 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
-// HealthChecker reports readiness for one logical MCP server.
-type HealthChecker struct {
+// ReadinessChecker reports readiness for one logical MCP server.
+type ReadinessChecker struct {
 	config        ClientConfig
 	definition    deployment.MCPServerDefinition
 	requiredTools []deployment.ToolReference
 }
 
-// NewHealthChecker returns a deployment-aware readiness checker. It verifies
+// NewReadinessChecker returns a deployment-aware readiness checker. It verifies
 // every required tool from every Agent allowlist, not merely server liveness.
-func NewHealthChecker(config ClientConfig, definition deployment.MCPServerDefinition, requiredTools []deployment.ToolReference) *HealthChecker {
-	return &HealthChecker{config: config, definition: definition, requiredTools: requiredTools}
+func NewReadinessChecker(config ClientConfig, definition deployment.MCPServerDefinition, requiredTools []deployment.ToolReference) *ReadinessChecker {
+	return &ReadinessChecker{config: config, definition: definition, requiredTools: requiredTools}
 }
 
-// CheckHealth performs official server discovery and required-tool validation.
-func (c *HealthChecker) CheckHealth(ctx context.Context) platform.DependencyHealth {
+// CheckReadiness performs official server discovery and required-tool validation.
+func (c *ReadinessChecker) CheckReadiness(ctx context.Context) platform.DependencyReadiness {
 	name := "mcp/" + c.definition.Name
 	resolved, err := ResolveServer(c.definition)
 	if err != nil {
-		return platform.DependencyHealth{Name: name, OK: false, Detail: HealthDetail(err)}
+		return platform.DependencyReadiness{Name: name, OK: false, Detail: ReadinessDetail(err)}
 	}
 	if err := c.check(ctx, resolved); err != nil {
-		return platform.DependencyHealth{Name: name, OK: false, Detail: HealthDetail(err)}
+		return platform.DependencyReadiness{Name: name, OK: false, Detail: ReadinessDetail(err)}
 	}
-	return platform.DependencyHealth{Name: name, OK: true}
+	return platform.DependencyReadiness{Name: name, OK: true}
 }
 
-func (c *HealthChecker) check(ctx context.Context, server ResolvedServer) (err error) {
+func (c *ReadinessChecker) check(ctx context.Context, server ResolvedServer) (err error) {
 	if _, overridden := c.config.TransportOverrides[server.Definition.Name]; !overridden {
 		if err := ValidateEndpoint(server); err != nil {
 			return err
 		}
 	}
-	healthTimeout := c.config.HealthTimeout
-	if healthTimeout <= 0 {
-		healthTimeout = c.config.Timeout
+	readinessTimeout := c.config.HealthTimeout
+	if readinessTimeout <= 0 {
+		readinessTimeout = c.config.Timeout
 	}
-	ctx, cancel := context.WithTimeout(ctx, healthTimeout)
+	ctx, cancel := context.WithTimeout(ctx, readinessTimeout)
 	defer cancel()
 
 	client := mcpsdk.NewClient(
@@ -101,8 +101,8 @@ func (c *HealthChecker) check(ctx context.Context, server ResolvedServer) (err e
 	return nil
 }
 
-// HealthDetail converts common cancellation failures to bounded labels.
-func HealthDetail(err error) string {
+// ReadinessDetail converts common cancellation failures to bounded labels.
+func ReadinessDetail(err error) string {
 	if err == nil {
 		return ""
 	}

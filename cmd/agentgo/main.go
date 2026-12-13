@@ -40,9 +40,16 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
-		if err := healthcheck(); err != nil {
-			slog.Error("agentgo healthcheck failed", "error", err)
+	if len(os.Args) > 1 && os.Args[1] == "livez" {
+		if err := livez(); err != nil {
+			slog.Error("agentgo livez failed", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "readyz" {
+		if err := readyz(); err != nil {
+			slog.Error("agentgo readyz failed", "error", err)
 			os.Exit(1)
 		}
 		return
@@ -186,8 +193,8 @@ func run() (err error) {
 	if err != nil {
 		return err
 	}
-	healthChecks := []platform.HealthChecker{store, protocolDB, sessionDB}
-	healthChecks = append(healthChecks, runtime.MCPHealthChecks()...)
+	readinessChecks := []platform.ReadinessChecker{store, protocolDB, sessionDB}
+	readinessChecks = append(readinessChecks, runtime.MCPReadinessChecks()...)
 	var identitySource identity.RequestSource
 	switch cfg.IdentitySource {
 	case config.IdentitySourceOIDC:
@@ -214,19 +221,19 @@ func run() (err error) {
 		identitySource = identity.NewChannelSource(relay, identity.NewCertificateSource())
 	}
 	protocolServer, err := transport.New(transport.Services{
-		AgentCard:      a2aServer.AgentCardHandler(),
-		A2A:            a2aServer.EndpointHandler(),
-		AGUI:           aguiHandler,
-		HealthChecks:   healthChecks,
-		Metrics:        metricsCollector,
-		Dependencies:   metricsCollector,
-		MetricsTarget:  metricsCollector.Handler(),
-		ProtocolToken:  cfg.ProtocolToken,
-		PprofEnabled:   cfg.PprofEnabled,
-		IdentitySource: identitySource,
-		A2APrincipal:   cfg.A2APrincipal,
-		A2ATenant:      cfg.A2ATenant,
-		Logger:         logger,
+		AgentCard:       a2aServer.AgentCardHandler(),
+		A2A:             a2aServer.EndpointHandler(),
+		AGUI:            aguiHandler,
+		ReadinessChecks: readinessChecks,
+		Metrics:         metricsCollector,
+		Dependencies:    metricsCollector,
+		MetricsTarget:   metricsCollector.Handler(),
+		ProtocolToken:   cfg.ProtocolToken,
+		PprofEnabled:    cfg.PprofEnabled,
+		IdentitySource:  identitySource,
+		A2APrincipal:    cfg.A2APrincipal,
+		A2ATenant:       cfg.A2ATenant,
+		Logger:          logger,
 	})
 	if err != nil {
 		return err

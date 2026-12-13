@@ -109,17 +109,17 @@ func migrate(db *sql.DB) error {
 	return nil
 }
 
-// CheckHealth reports whether the protocol state database is reachable.
-func (db *DB) CheckHealth(ctx context.Context) platform.DependencyHealth {
+// CheckReadiness reports whether the protocol state database is reachable.
+func (db *DB) CheckReadiness(ctx context.Context) platform.DependencyReadiness {
 	if db == nil || db.sql == nil {
-		return platform.DependencyHealth{Name: "a2a_protocol_state", OK: false, Detail: "closed"}
+		return platform.DependencyReadiness{Name: "a2a_protocol_state", OK: false, Detail: "closed"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	if err := db.sql.PingContext(ctx); err != nil {
-		return platform.DependencyHealth{Name: "a2a_protocol_state", OK: false, Detail: err.Error()}
+		return platform.DependencyReadiness{Name: "a2a_protocol_state", OK: false, Detail: err.Error()}
 	}
-	return platform.DependencyHealth{Name: "a2a_protocol_state", OK: true}
+	return platform.DependencyReadiness{Name: "a2a_protocol_state", OK: true}
 }
 
 // Close releases the database connection.

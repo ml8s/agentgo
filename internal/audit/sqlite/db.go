@@ -147,18 +147,18 @@ func (db *DB) Close() error {
 	return errors.Join(writeErr, sqlDB.Close())
 }
 
-// CheckHealth reports whether the audit database is reachable.
-func (db *DB) CheckHealth(ctx context.Context) platform.DependencyHealth {
+// CheckReadiness reports whether the audit database is reachable.
+func (db *DB) CheckReadiness(ctx context.Context) platform.DependencyReadiness {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	sqlDB, err := db.gorm.DB()
 	if err != nil {
-		return platform.DependencyHealth{Name: "sqlite", OK: false, Detail: err.Error()}
+		return platform.DependencyReadiness{Name: "sqlite", OK: false, Detail: err.Error()}
 	}
 	if err := sqlDB.PingContext(ctx); err != nil {
-		return platform.DependencyHealth{Name: "sqlite", OK: false, Detail: err.Error()}
+		return platform.DependencyReadiness{Name: "sqlite", OK: false, Detail: err.Error()}
 	}
-	return platform.DependencyHealth{Name: "sqlite", OK: true}
+	return platform.DependencyReadiness{Name: "sqlite", OK: true}
 }
 
 func migrateAuditSchema(sqlDB *sql.DB) error {

@@ -297,17 +297,17 @@ func TestPushConfigStoreCRUDAndOwnership(t *testing.T) {
 	}
 }
 
-func TestSQLiteProtocolStateHealth(t *testing.T) {
+func TestSQLiteProtocolStateReadiness(t *testing.T) {
 	db, _, _ := openStore(t)
-	health := db.CheckHealth(context.Background())
-	if !health.OK {
-		t.Fatalf("CheckHealth() = %#v, want healthy", health)
+	readiness := db.CheckReadiness(context.Background())
+	if !readiness.OK {
+		t.Fatalf("CheckReadiness() = %#v, want ready", readiness)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatalf("Close() error = %v", err)
 	}
-	if health := db.CheckHealth(context.Background()); health.OK {
-		t.Fatal("CheckHealth() after close reported healthy")
+	if readiness := db.CheckReadiness(context.Background()); readiness.OK {
+		t.Fatal("CheckReadiness() after close reported ready")
 	}
 }
 

@@ -59,12 +59,12 @@ const (
 )
 
 // DefaultAddr is the default HTTP listen address. The server and the
-// container healthcheck subcommand share it so the two cannot drift.
+// container ops subcommands share it so the two cannot drift.
 const DefaultAddr = ":8083"
 
 // DefaultOpsAddr is the default address for the operational surface
 // (/readyz, /metrics). It is separate from the protocol listener so
-// that mutual TLS on the protocol surface never gates healthchecks or scrapers.
+// that mutual TLS on the protocol surface never gates ops probes or scrapers.
 const DefaultOpsAddr = ":8085"
 
 // Config is the fully resolved runtime configuration.
