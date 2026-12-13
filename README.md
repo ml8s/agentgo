@@ -321,8 +321,8 @@ implementations.
 
 Use `make dev` for Compose; `make dev-down` removes the workload. The ops
 surface (`/livez`, `/readyz`, `/metrics`) listens on `AGENTGO_OPS_ADDR`
-(default `:8085`). Release images probe `/readyz` via the built-in
-`healthcheck` subcommand.
+(default `:8085`). Docker images probe liveness with the built-in `livez`
+subcommand; deployment gates use `/readyz`.
 
 ## Observability
 

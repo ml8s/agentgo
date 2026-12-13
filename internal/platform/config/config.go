@@ -59,7 +59,7 @@ const (
 )
 
 // DefaultAddr is the default HTTP listen address. The server and the
-// container ops subcommands share it so the two cannot drift.
+// container livez/readyz subcommands share it so the two cannot drift.
 const DefaultAddr = ":8083"
 
 // DefaultOpsAddr is the default address for the operational surface
