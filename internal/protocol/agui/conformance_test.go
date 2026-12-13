@@ -229,6 +229,20 @@ func TestAGUIInterruptRunHasNoPendingToolCallIDs(t *testing.T) {
 				ToolName:   "approve",
 				Args:       []byte(`{"answer":true}`),
 			}},
+			Usage: execution.RunUsage{
+				LLMCalls:         1,
+				PromptTokens:     5,
+				CompletionTokens: 2,
+				TotalTokens:      7,
+				Models: []execution.ModelTokenUsage{{
+					Provider:         "test-provider",
+					Model:            "test-model",
+					LLMCalls:         1,
+					PromptTokens:     5,
+					CompletionTokens: 2,
+					TotalTokens:      7,
+				}},
+			},
 		},
 	}
 	handler, err := agui.New(runtime, agui.Config{RunTimeout: testTimeout})
@@ -251,6 +265,14 @@ func TestAGUIInterruptRunHasNoPendingToolCallIDs(t *testing.T) {
 	}
 	if _, exists := outcome["pendingToolCallIds"]; exists {
 		t.Fatalf("interrupt outcome must not contain pendingToolCallIds: %#v", outcome)
+	}
+	usage, ok := finished["usage"].([]any)
+	if !ok || len(usage) != 1 {
+		t.Fatalf("interrupt RUN_FINISHED usage = %#v, want one official TokenUsage", finished["usage"])
+	}
+	entry, _ := usage[0].(map[string]any)
+	if entry["inputTokens"] != float64(5) || entry["outputTokens"] != float64(2) {
+		t.Fatalf("interrupt usage = %#v, want input 5 output 2", entry)
 	}
 }
 

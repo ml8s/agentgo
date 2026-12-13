@@ -22,6 +22,7 @@ func interruptEvents(
 	threadID string,
 	runID string,
 	pending []execution.PendingClientTool,
+	usage execution.RunUsage,
 	messages []aguitypes.Message,
 ) ([]aguievents.Event, error) {
 	if len(pending) == 0 {
@@ -67,6 +68,7 @@ func interruptEvents(
 		runID,
 		aguievents.WithInterruptOutcome(interrupts),
 	)
+	finished.Usage = tokenUsage(usage)
 	return []aguievents.Event{messagesSnapshot, finished}, nil
 }
 

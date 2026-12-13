@@ -212,6 +212,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			threadID,
 			runID,
 			result.PendingClientTools,
+			result.Usage,
 			input.Messages,
 		)
 		if interruptErr != nil {
