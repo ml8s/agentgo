@@ -94,6 +94,12 @@ func (l *llmCallAuditor) afterModel(ctx agent.Context, response *model.LLMRespon
 	if !exists {
 		return response, responseErr
 	}
+	// ADK streams one logical model call as multiple LLMResponse callbacks.
+	// Partial remains the active call until ADK delivers the turn's terminal
+	// response; otherwise the terminal usage-bearing response is dropped.
+	if responseErr == nil && isPartialLLMResponse(response) {
+		return response, nil
+	}
 
 	finishedAt := l.now()
 	call := execution.LLMCall{
@@ -255,6 +261,10 @@ func llmUsageFromResponse(usage *genai.GenerateContentResponseUsageMetadata) exe
 		TotalTokens:       int64(usage.TotalTokenCount),
 		CachedInputTokens: int64(usage.CachedContentTokenCount),
 	}
+}
+
+func isPartialLLMResponse(response *model.LLMResponse) bool {
+	return response != nil && response.Partial && !response.TurnComplete
 }
 
 func llmCallbackKey(ctx agent.Context) (string, error) {

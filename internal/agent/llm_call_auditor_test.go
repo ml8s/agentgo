@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -228,6 +229,88 @@ func TestLedgerAggregatesRunUsage(t *testing.T) {
 	if len(usage.Models) != 1 || usage.Models[0].Provider != "test" ||
 		usage.Models[0].Model != "test-model" || usage.Models[0].LLMCalls != 2 {
 		t.Fatalf("model usage = %#v, want one test-provider/test-model entry", usage.Models)
+	}
+}
+
+func TestLedgerDefersPartialStreamingResponse(t *testing.T) {
+	callAuditor, recorder := newTestLedger(t)
+	scope := newTestScope()
+	if !callAuditor.begin(ledgerHandle("session_1", scope), scope) {
+		t.Fatal("begin() returned false")
+	}
+	ctx := testCtx()
+	if _, err := callAuditor.beforeModel(ctx, &model.LLMRequest{Model: "test-model"}); err != nil {
+		t.Fatalf("beforeModel() error = %v", err)
+	}
+	partial := &model.LLMResponse{ModelVersion: "test-model", Partial: true}
+	if _, err := callAuditor.afterModel(ctx, partial, nil); err != nil {
+		t.Fatalf("afterModel(partial) error = %v", err)
+	}
+	if got := len(recorder.eventsOfType(audit.EventLLMCallCompleted)); got != 0 {
+		t.Fatalf("completed events after partial response = %d, want 0", got)
+	}
+
+	final := &model.LLMResponse{ModelVersion: "test-model", UsageMetadata: &genai.GenerateContentResponseUsageMetadata{
+		PromptTokenCount:        10,
+		CandidatesTokenCount:    20,
+		ThoughtsTokenCount:      1,
+		TotalTokenCount:         31,
+		CachedContentTokenCount: 4,
+	}}
+	if _, err := callAuditor.afterModel(ctx, final, nil); err != nil {
+		t.Fatalf("afterModel(final) error = %v", err)
+	}
+	completed := recorder.eventsOfType(audit.EventLLMCallCompleted)
+	if len(completed) != 1 {
+		t.Fatalf("completed events = %d, want 1", len(completed))
+	}
+	wantPayload := map[string]any{
+		"prompt_version":      "test-instruction",
+		"prompt_tokens":       int64(10),
+		"completion_tokens":   int64(20),
+		"thought_tokens":      int64(1),
+		"total_tokens":        int64(31),
+		"cached_input_tokens": int64(4),
+	}
+	if !reflect.DeepEqual(completed[0].Payload, wantPayload) {
+		t.Fatalf("completed payload = %#v, want %#v", completed[0].Payload, wantPayload)
+	}
+	usage := scope.usage()
+	if usage.LLMCalls != 1 || usage.PromptTokens != 10 || usage.CompletionTokens != 20 ||
+		usage.ThoughtTokens != 1 || usage.TotalTokens != 31 || usage.CachedInputTokens != 4 {
+		t.Fatalf("aggregated usage = %+v", usage)
+	}
+}
+
+func TestLedgerCompletesPartialTerminalResponse(t *testing.T) {
+	callAuditor, recorder := newTestLedger(t)
+	scope := newTestScope()
+	if !callAuditor.begin(ledgerHandle("session_1", scope), scope) {
+		t.Fatal("begin() returned false")
+	}
+	ctx := testCtx()
+	if _, err := callAuditor.beforeModel(ctx, &model.LLMRequest{Model: "test-model"}); err != nil {
+		t.Fatalf("beforeModel() error = %v", err)
+	}
+	response := &model.LLMResponse{
+		ModelVersion: "test-model",
+		Partial:      true,
+		TurnComplete: true,
+		UsageMetadata: &genai.GenerateContentResponseUsageMetadata{
+			PromptTokenCount:     3,
+			CandidatesTokenCount: 5,
+			TotalTokenCount:      8,
+		},
+	}
+	if _, err := callAuditor.afterModel(ctx, response, nil); err != nil {
+		t.Fatalf("afterModel() error = %v", err)
+	}
+	completed := recorder.eventsOfType(audit.EventLLMCallCompleted)
+	if len(completed) != 1 {
+		t.Fatalf("completed events = %d, want 1", len(completed))
+	}
+	if completed[0].Payload["total_tokens"] != int64(8) {
+		t.Fatalf("total tokens = %#v, want 8", completed[0].Payload["total_tokens"])
 	}
 }
 
