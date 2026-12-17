@@ -77,3 +77,48 @@ func TestAGUIStandardSharedState(t *testing.T) {
 		t.Fatalf("delta did not project tool output with numeric fidelity: %s", sse)
 	}
 }
+
+func TestAGUIProjectsWithMultipleRulesPerTool(t *testing.T) {
+	runtime := &scriptedRuntime{
+		sharedState: &agentdeployment.SharedStateDefinition{
+			ToolProjections: []agentdeployment.SharedStateToolProjection{
+				{Tool: "chart_tool", Target: "/charts/natal/bazi", ValuePointer: "/output/bazi"},
+				{Tool: "chart_tool", Target: "/charts/natal/ziwei", ValuePointer: "/output/ziwei"},
+			},
+		},
+		events: []*session.Event{{LLMResponse: model.LLMResponse{Content: &genai.Content{
+			Parts: []*genai.Part{{FunctionResponse: &genai.FunctionResponse{
+				ID:   "call_1",
+				Name: "chart_tool",
+				Response: map[string]any{
+					"output": map[string]any{
+						"bazi":  map[string]any{"pillars": map[string]any{}},
+						"ziwei": map[string]any{"palaces": []any{}},
+					},
+				},
+			}}},
+		}}}},
+		result: execution.RunResult{Text: "ready"},
+	}
+	handler, err := agui.New(runtime, agui.Config{RunTimeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, authenticatedRequest(t, `{"threadId":"t","runId":"r","messages":[{"id":"m","role":"user","content":"hi"}]}`))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	if got := strings.Count(body, `"type":"STATE_DELTA"`); got != 2 {
+		t.Fatalf("STATE_DELTA count = %d, want 2 in %s", got, body)
+	}
+	for _, path := range []string{`"path":"/charts/natal/bazi"`, `"path":"/charts/natal/ziwei"`} {
+		if !strings.Contains(body, path) {
+			t.Fatalf("delta missing %s in %s", path, body)
+		}
+	}
+	if strings.Contains(body, `"subject"`) {
+		t.Fatalf("subject leaked into shared state: %s", body)
+	}
+}

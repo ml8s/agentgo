@@ -17,7 +17,7 @@ const maxSharedStateBytes = 256 << 10
 type sharedStateConfig struct {
 	enabled         bool
 	initialState    json.RawMessage
-	toolProjections map[string]agentdeployment.SharedStateToolProjection
+	toolProjections map[string][]agentdeployment.SharedStateToolProjection
 }
 
 func newSharedStateConfig(entrypoint *agentdeployment.AgentDefinition) *sharedStateConfig {
@@ -25,9 +25,9 @@ func newSharedStateConfig(entrypoint *agentdeployment.AgentDefinition) *sharedSt
 		return &sharedStateConfig{}
 	}
 	definition := entrypoint.SharedState
-	projections := make(map[string]agentdeployment.SharedStateToolProjection, len(definition.ToolProjections))
+	projections := make(map[string][]agentdeployment.SharedStateToolProjection, len(definition.ToolProjections))
 	for _, projection := range definition.ToolProjections {
-		projections[projection.Tool] = projection
+		projections[projection.Tool] = append(projections[projection.Tool], projection)
 	}
 	initial := append(json.RawMessage(nil), definition.InitialState...)
 	if len(initial) == 0 {
@@ -72,30 +72,34 @@ func (s stream) projectSharedState(
 	toolName string,
 	response any,
 ) (stream, []aguievents.Event) {
-	projection, bound := s.config.sharedState.toolProjections[toolName]
-	if !bound {
+	projections, bound := s.config.sharedState.toolProjections[toolName]
+	if !bound || len(projections) == 0 {
 		return s, nil
 	}
-	value, ok := sharedStateValue(response, projection.ValuePointer)
-	if !ok {
-		return s, nil
+	next := s
+	var outgoing []aguievents.Event
+	for _, projection := range projections {
+		value, ok := sharedStateValue(response, projection.ValuePointer)
+		if !ok {
+			continue
+		}
+		next = next.clone()
+		var current any
+		if err := json.Unmarshal(next.state.currentState, &current); err != nil || !isJSONObject(current) {
+			continue
+		}
+		operations, ok := writeSharedStateTarget(current, projection.Target, value)
+		if !ok {
+			continue
+		}
+		updated, err := json.Marshal(current)
+		if err != nil || len(updated) > maxSharedStateBytes {
+			continue
+		}
+		next.state.currentState = json.RawMessage(updated)
+		outgoing = append(outgoing, aguievents.NewStateDeltaEvent(operations))
 	}
-	next := s.clone()
-	var current any
-	if err := json.Unmarshal(next.state.currentState, &current); err != nil || !isJSONObject(current) {
-		return s, nil
-	}
-	operations, ok := writeSharedStateTarget(current, projection.Target, value)
-	if !ok {
-		return s, nil
-	}
-	updated, err := json.Marshal(current)
-	if err != nil || len(updated) > maxSharedStateBytes {
-		return s, nil
-	}
-	next.state.currentState = json.RawMessage(updated)
-	delta := aguievents.NewStateDeltaEvent(operations)
-	return next, []aguievents.Event{delta}
+	return next, outgoing
 }
 
 func sharedStateValue(response any, pointer string) (any, bool) {
