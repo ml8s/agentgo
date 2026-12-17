@@ -19,7 +19,7 @@ import (
 func TestAGUIStandardSharedState(t *testing.T) {
 	runtime := &scriptedRuntime{
 		sharedState: &agentdeployment.SharedStateDefinition{
-			InitialState: json.RawMessage(`{"schemaVersion":1,"charts":{},"forms":{}}`),
+			InitialState: json.RawMessage(`{"charts":{},"forms":{}}`),
 			ToolProjections: []agentdeployment.SharedStateToolProjection{{
 				Tool:         "chart_tool",
 				Target:       "/charts/natal",
@@ -44,7 +44,7 @@ func TestAGUIStandardSharedState(t *testing.T) {
 	body := `{
 		"threadId":"t",
 		"runId":"r",
-		"state":{"schemaVersion":1,"charts":{"natal":{"status":"stale"}},"forms":{}},
+		"state":{"charts":{"natal":{"status":"stale"}},"forms":{}},
 		"messages":[{"id":"m","role":"user","content":"hi"}]
 	}`
 	response := httptest.NewRecorder()
@@ -64,7 +64,6 @@ func TestAGUIStandardSharedState(t *testing.T) {
 	}
 	for _, fragment := range []string{
 		`"snapshot":{`,
-		`"schemaVersion":1`,
 		`"status":"stale"`,
 	} {
 		if !strings.Contains(sse, fragment) {

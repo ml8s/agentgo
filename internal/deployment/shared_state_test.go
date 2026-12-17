@@ -11,7 +11,7 @@ func TestLoadAgentDeploymentAcceptsSharedState(t *testing.T) {
 		`"skills": {"root": "/skills"},`,
 		`"skills": {"root": "/skills"},
 				"sharedState": {
-					"initialState": {"schemaVersion":1},
+					"initialState": {"charts":{}},
 					"toolProjections": [{"tool":"test_test_tool","target":"/charts/natal","valuePointer":"/output"}]
 				},`,
 		1,
@@ -25,7 +25,7 @@ func TestLoadAgentDeploymentAcceptsSharedState(t *testing.T) {
 	if entrypoint.SharedState == nil || len(entrypoint.SharedState.ToolProjections) != 1 {
 		t.Fatalf("SharedState = %#v", entrypoint.SharedState)
 	}
-	if string(entrypoint.SharedState.InitialState) != `{"schemaVersion":1}` {
+	if string(entrypoint.SharedState.InitialState) != `{"charts":{}}` {
 		t.Fatalf("InitialState = %s", entrypoint.SharedState.InitialState)
 	}
 }
