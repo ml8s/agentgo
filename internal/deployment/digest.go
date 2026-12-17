@@ -25,19 +25,20 @@ type deploymentDigestInput struct {
 }
 
 type agentDigestInput struct {
-	Name              string           `json:"name"`
-	Version           string           `json:"version"`
-	Description       string           `json:"description"`
-	Mode              AgentMode        `json:"mode"`
-	SubAgents         []AgentReference `json:"subAgents"`
-	InstructionDigest string           `json:"instructionDigest"`
-	SchemaDigest      string           `json:"schemaDigest,omitempty"`
-	TextPointer       string           `json:"textPointer,omitempty"`
-	Tools             []ToolReference  `json:"tools"`
-	Model             string           `json:"model,omitempty"`
-	Temperature       *float64         `json:"temperature,omitempty"`
-	MaxOutputTokens   int              `json:"maxOutputTokens,omitempty"`
-	Skills            *SkillsBinding   `json:"skills,omitempty"`
+	Name              string                 `json:"name"`
+	Version           string                 `json:"version"`
+	Description       string                 `json:"description"`
+	Mode              AgentMode              `json:"mode"`
+	SubAgents         []AgentReference       `json:"subAgents"`
+	InstructionDigest string                 `json:"instructionDigest"`
+	SchemaDigest      string                 `json:"schemaDigest,omitempty"`
+	TextPointer       string                 `json:"textPointer,omitempty"`
+	Tools             []ToolReference        `json:"tools"`
+	Model             string                 `json:"model,omitempty"`
+	Temperature       *float64               `json:"temperature,omitempty"`
+	MaxOutputTokens   int                    `json:"maxOutputTokens,omitempty"`
+	Skills            *SkillsBinding         `json:"skills,omitempty"`
+	SharedState       *SharedStateDefinition `json:"sharedState,omitempty"`
 }
 
 func agentDigestInputFrom(definition *ResolvedAgentDefinition) agentDigestInput {
@@ -108,6 +109,15 @@ func (d *AgentDeployment) Clone() (*AgentDeployment, error) {
 		if agent.Skills != nil {
 			skills := *agent.Skills
 			agent.Skills = &skills
+		}
+		if agent.SharedState != nil {
+			sharedState := *agent.SharedState
+			sharedState.InitialState = append(json.RawMessage(nil), agent.SharedState.InitialState...)
+			sharedState.ToolProjections = append(
+				[]SharedStateToolProjection(nil),
+				agent.SharedState.ToolProjections...,
+			)
+			agent.SharedState = &sharedState
 		}
 		if agent.Temperature != nil {
 			temperature := *agent.Temperature

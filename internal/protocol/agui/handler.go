@@ -87,7 +87,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input aguitypes.RunAgentInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	decoder := json.NewDecoder(r.Body)
+	decoder.UseNumber()
+	if err := decoder.Decode(&input); err != nil {
 		writeProtocolError(w, http.StatusBadRequest, CodeInvalidAGUIRequest, "invalid AG-UI request body")
 		return
 	}
@@ -106,7 +108,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeProtocolError(w, http.StatusUnprocessableEntity, CodeInvalidAGUIMessage, "thread and run identifiers must contain at most 128 printable bytes")
 		return
 	}
-	if err := validateTextChatProfile(input); err != nil {
+	sharedState := newSharedStateConfig(h.runtime.Entrypoint())
+	clientState, stateErr := sharedState.clientState(input.State)
+	if stateErr != nil {
+		writeProtocolError(w, http.StatusUnprocessableEntity, CodeInvalidAGUIRequest, stateErr.Error())
+		return
+	}
+	if err := validateTextChatProfile(input, sharedState.enabled); err != nil {
 		writeProtocolError(w, http.StatusUnprocessableEntity, CodeUnsupportedAGUIFeature, err.Error())
 		return
 	}
@@ -164,6 +172,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := emit(aguievents.NewRunStartedEvent(threadID, runID)); err != nil {
 		return
 	}
+	effectiveInitialState := sharedState.initialState
+	if len(clientState) != 0 {
+		effectiveInitialState = clientState
+	}
+	streamer := newStream(streamConfig{
+		runID:           runID,
+		entrypoint:      h.entrypoint,
+		clientToolNames: clientToolNames,
+		sharedState:     sharedState,
+		initialState:    effectiveInitialState,
+	})
+	if event, emitState := streamer.initialStateEvent(); emitState {
+		if err := emit(event); err != nil {
+			return
+		}
+	}
 
 	// A resolved resume's authoritative tool result is a protocol fact and
 	// belongs before model continuation events. Cancelled entries intentionally
@@ -174,11 +198,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	streamer := newStream(streamConfig{
-		runID:           runID,
-		entrypoint:      h.entrypoint,
-		clientToolNames: clientToolNames,
-	})
 	spec := execution.RunRequest{
 		RunID:       runID,
 		ThreadID:    threadID,

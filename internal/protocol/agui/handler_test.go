@@ -96,13 +96,14 @@ func TestAGUIRejectsOversizedIdentifiersBeforeStreamStarts(t *testing.T) {
 }
 
 type scriptedRuntime struct {
-	events []*session.Event
-	result execution.RunResult
-	err    error
+	events      []*session.Event
+	result      execution.RunResult
+	err         error
+	sharedState *agentdeployment.SharedStateDefinition
 }
 
 func (r *scriptedRuntime) Entrypoint() *agentdeployment.AgentDefinition {
-	return &agentdeployment.AgentDefinition{Name: "main"}
+	return &agentdeployment.AgentDefinition{Name: "main", SharedState: r.sharedState}
 }
 
 func (r *scriptedRuntime) Run(_ context.Context, _ execution.RunRequest, observe func(*session.Event) error) (execution.RunResult, error) {

@@ -27,6 +27,7 @@ const (
 	CodeDeploymentOutputPointerInvalid = "deployment_output_pointer_invalid"
 	CodeDeploymentToolAllowlistInvalid = "deployment_tool_allowlist_invalid"
 	CodeDeploymentSkillsBindingInvalid = "deployment_skills_binding_invalid"
+	CodeDeploymentSharedStateInvalid   = "deployment_shared_state_invalid"
 	CodeDeploymentIdentityInvalid      = "deployment_identity_invalid"
 	CodeDeploymentIntegrityInvalid     = "deployment_integrity_invalid"
 )

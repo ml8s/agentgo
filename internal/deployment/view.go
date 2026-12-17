@@ -1,5 +1,7 @@
 package deployment
 
+import "encoding/json"
+
 // DeploymentView is a read-only protocol view over a runtime-owned aggregate.
 // It exposes only discovery-safe declarations: no instruction text, compiled
 // schema state, raw schemas, source manifest, or internal pointers.
@@ -48,6 +50,15 @@ func cloneAgentDeclaration(definition *AgentDefinition) AgentDefinition {
 	if definition.Skills != nil {
 		skills := *definition.Skills
 		clone.Skills = &skills
+	}
+	if definition.SharedState != nil {
+		sharedState := *definition.SharedState
+		sharedState.InitialState = append(json.RawMessage(nil), definition.SharedState.InitialState...)
+		sharedState.ToolProjections = append(
+			[]SharedStateToolProjection(nil),
+			definition.SharedState.ToolProjections...,
+		)
+		clone.SharedState = &sharedState
 	}
 	if definition.Temperature != nil {
 		temperature := *definition.Temperature

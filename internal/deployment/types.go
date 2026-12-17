@@ -2,6 +2,7 @@
 package deployment
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 
@@ -70,15 +71,16 @@ type AgentReference struct {
 // AgentDefinition is the external artifact declaration for one Agent. It has
 // no loaded instruction text, schema state, digests, or provider mappings.
 type AgentDefinition struct {
-	Name        string           `json:"name"`
-	Version     string           `json:"version"`
-	Description string           `json:"description"`
-	Mode        AgentMode        `json:"mode"`
-	SubAgents   []AgentReference `json:"sub_agents"`
-	Instruction FileReference    `json:"instruction"`
-	Output      OutputDefinition `json:"output"`
-	Tools       ToolAllowlist    `json:"tools"`
-	Skills      *SkillsBinding   `json:"skills,omitempty"`
+	Name        string                 `json:"name"`
+	Version     string                 `json:"version"`
+	Description string                 `json:"description"`
+	Mode        AgentMode              `json:"mode"`
+	SubAgents   []AgentReference       `json:"sub_agents"`
+	Instruction FileReference          `json:"instruction"`
+	Output      OutputDefinition       `json:"output"`
+	Tools       ToolAllowlist          `json:"tools"`
+	Skills      *SkillsBinding         `json:"skills,omitempty"`
+	SharedState *SharedStateDefinition `json:"sharedState,omitempty"`
 
 	// Optional per-Agent model settings. They override the runtime-wide
 	// environment values; zero values fall back to the runtime defaults.
@@ -159,6 +161,26 @@ type SkillsBinding struct {
 	Root string `json:"root"`
 	// Preload is "" (frontmatter), "frontmatter", or "complete".
 	Preload string `json:"preload,omitempty"`
+}
+
+// SharedStateDefinition enables AG-UI's standard shared-state channel for one
+// Agent. Tool projections are declarative target writes: the runtime does not
+// interpret business schemas, and durable product data remains owned by tools
+// and product APIs.
+type SharedStateDefinition struct {
+	// InitialState seeds only a consumer that did not send RunAgentInput.state.
+	InitialState json.RawMessage `json:"initialState,omitempty"`
+	// ToolProjections copy successful tool-response values into state.
+	ToolProjections []SharedStateToolProjection `json:"toolProjections"`
+}
+
+// SharedStateToolProjection binds one model-facing tool name to one JSON
+// Pointer in shared state. ValuePointer optionally selects a narrower source
+// value from the tool response; the default is the whole response.
+type SharedStateToolProjection struct {
+	Tool         string `json:"tool"`
+	Target       string `json:"target"`
+	ValuePointer string `json:"valuePointer,omitempty"`
 }
 
 // ToolReference names one allowlisted tool on one logical MCP server.

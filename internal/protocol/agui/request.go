@@ -36,11 +36,11 @@ type toolResult struct {
 
 // validateTextChatProfile rejects capabilities this runtime does not consume.
 // Explicit rejection prevents silent protocol data loss at the adapter edge.
-func validateTextChatProfile(input aguitypes.RunAgentInput) error {
+func validateTextChatProfile(input aguitypes.RunAgentInput, sharedStateEnabled bool) error {
 	if input.ParentRunID != nil {
 		return fmt.Errorf("parent runs are outside the AG-UI text-chat profile")
 	}
-	if !isEmptyClientState(input.State) {
+	if !isEmptyClientState(input.State) && !sharedStateEnabled {
 		return fmt.Errorf("client state is outside the AG-UI text-chat profile")
 	}
 	if len(input.Context) != 0 {

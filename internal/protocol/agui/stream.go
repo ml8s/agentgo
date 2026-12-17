@@ -24,6 +24,8 @@ type streamConfig struct {
 	runID           string
 	entrypoint      string
 	clientToolNames map[string]struct{}
+	sharedState     *sharedStateConfig
+	initialState    json.RawMessage
 }
 
 // streamState is explicit transition state owned by one AG-UI run. consume
@@ -40,6 +42,7 @@ type streamState struct {
 	rootStreamedText bool
 	runFinished      bool
 	openToolCalls    []openToolCall
+	currentState     json.RawMessage
 }
 
 // stream pairs immutable protocol identity with explicit transition state.
@@ -49,7 +52,17 @@ type stream struct {
 }
 
 func newStream(config streamConfig) stream {
-	return stream{config: config}
+	initial := config.initialState
+	if len(initial) == 0 {
+		initial = json.RawMessage("{}")
+	}
+	config.initialState = append(json.RawMessage(nil), initial...)
+	return stream{
+		config: config,
+		state: streamState{
+			currentState: append(json.RawMessage(nil), initial...),
+		},
+	}
 }
 
 func (s stream) clone() stream {
@@ -125,6 +138,11 @@ func (s stream) consume(event *session.Event) (stream, []aguievents.Event) {
 		outgoing = append(outgoing, resultEvent)
 		next = next.releaseToolCallID(response.Name)
 		next.state = releaseOpenToolCallID(next.state, responseID)
+		if next.config.sharedState != nil && next.config.sharedState.enabled {
+			var stateEvents []aguievents.Event
+			next, stateEvents = next.projectSharedState(response.Name, response.Response)
+			outgoing = append(outgoing, stateEvents...)
+		}
 	}
 	return next, outgoing
 }

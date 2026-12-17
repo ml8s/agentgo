@@ -31,7 +31,10 @@ image-liveness check.
 | `RunAgentInput.resume` | implemented | adapter resume projection test |
 | Original `toolCallId` result on resume | implemented | adapter resume test |
 | Frontend tools via success `pendingToolCallIds` | unsupported / fail-closed | client tools pause as approval interrupts |
-| General shared-state `RunAgentInput.state` | unsupported / fail-closed | empty state accepted; non-empty rejected |
+| Declared shared-state `RunAgentInput.state` | implemented | shared-state adapter tests |
+| Undeclared shared-state `RunAgentInput.state` | unsupported / fail-closed | empty state accepted; non-empty rejected |
+| `STATE_SNAPSHOT` baseline | implemented | shared-state adapter tests |
+| `STATE_DELTA` tool projections | implemented | shared-state adapter tests |
 | Parent runs | unsupported / fail-closed | profile validation |
 | Multimodal messages | unsupported / fail-closed | profile validation |
 

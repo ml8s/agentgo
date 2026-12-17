@@ -292,6 +292,11 @@ func (a *AgentDefinition) validate(mcpServers map[string]struct{}) error {
 			}
 		}
 	}
+	if a.SharedState != nil {
+		if err := a.SharedState.validate(exposedNames); err != nil {
+			return validationErrorWrap(CodeDeploymentSharedStateInvalid, fmt.Sprintf("agent %q sharedState", a.Name), err)
+		}
+	}
 	return nil
 }
 
