@@ -58,7 +58,10 @@ func (s *SharedStateDefinition) validate(exposedTools map[string]ToolReference) 
 				projection.Tool,
 			)
 		}
-		if err := validateJSONPointer(projection.Target, true); err != nil {
+		// A target-root delta would serialize as an empty JSON Pointer, but
+		// the pinned AG-UI Go SDK requires a non-empty path. Whole-state writes
+		// are intentionally not exposed through tool projections.
+		if err := validateJSONPointer(projection.Target, false); err != nil {
 			return validationErrorWrap(
 				CodeDeploymentSharedStateInvalid,
 				fmt.Sprintf("toolProjections[%d].target", index),

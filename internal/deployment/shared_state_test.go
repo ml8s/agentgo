@@ -34,6 +34,7 @@ func TestLoadAgentDeploymentRejectsInvalidSharedState(t *testing.T) {
 	cases := map[string]string{
 		"unknown tool": `"sharedState":{"toolProjections":[{"tool":"missing","target":"/chart"}]},`,
 		"bad target":   `"sharedState":{"toolProjections":[{"tool":"test_test_tool","target":"chart"}]},`,
+		"root target":  `"sharedState":{"toolProjections":[{"tool":"test_test_tool","target":""}]},`,
 		"bad escape":   `"sharedState":{"toolProjections":[{"tool":"test_test_tool","target":"/chart~2"}]},`,
 		"no targets":   `"sharedState":{"toolProjections":[]},`,
 		"scalar seed":  `"sharedState":{"initialState":1,"toolProjections":[{"tool":"test_test_tool","target":"/chart"}]},`,
